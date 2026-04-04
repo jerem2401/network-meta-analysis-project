@@ -10,8 +10,8 @@ Applying bayesian meta-analysis framework developed for clinical trials (Dias, S
 
 
 
-## Learnings about windows development
-I normally develop on Linux, but pymc calculations are expensive and I wanted speed these up with my gaming laptop hardware, which "unfortunately" runs on windows 11. I did not want to mess it up with dual boot or virtual machines as I've managed several times in the past to ruin my gaming experience due to these setups. Moreover, it seems like the NMA community is on windows, especially the [OpenBUGS](https://en.wikipedia.org/wiki/OpenBUGS) community which this work is heavily inspired on. Also I was just curious to see how it's like to develop on windows.
+## Learnings about Windows development
+I typically develop on Linux, but PyMC calculations are computationally expensive. To leverage my gaming laptop's hardware for faster processing, I decided to work on Windows 11 despite my preference for Linux. I avoided dual boot or virtual machines to prevent disrupting my gaming setup, having learned from past experiences that these configurations can cause issues. Additionally, the NMA community appears to be primarily Windows-based, particularly the [OpenBUGS](https://en.wikipedia.org/wiki/OpenBUGS) community that inspired this work. This also provided an opportunity to explore Windows development firsthand.
 
 Learnings (if any):
 
