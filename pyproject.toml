@@ -1,0 +1,44 @@
+[project]
+name = "network-meta-analysis-project"
+version = "0.1.0"
+description = "PyMC environment with JAX GPU backend"
+# jaxlib URL below is cp311 + linux_x86_64; widen when you use another wheel.
+requires-python = ">=3.11,<3.12"
+dependencies = [
+  "pymc>=5",
+  "numpyro",
+  "ipykernel",
+  "ipywidgets",
+  "jax",
+]
+
+[dependency-groups]
+dev = [
+  "mypy>=1.8",
+  "ruff>=0.6",
+]
+
+[tool.uv]
+package = false
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+select = ["E", "W", "F", "I", "UP", "B"]
+ignore = ["E501"]
+
+[tool.ruff.format]
+quote-style = "double"
+
+[tool.mypy]
+python_version = "3.11"
+warn_return_any = true
+warn_unused_ignores = true
+show_error_codes = true
+pretty = true
+
+[[tool.mypy.overrides]]
+module = ["pymc.*", "numpyro.*", "jax.*", "jaxlib.*"]
+ignore_missing_imports = true
