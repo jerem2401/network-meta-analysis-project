@@ -10,6 +10,7 @@ dependencies = [
   "ipykernel",
   "ipywidgets",
   "jax",
+  "graphviz>=0.21",
 ]
 
 [dependency-groups]
