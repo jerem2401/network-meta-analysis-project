@@ -11,6 +11,8 @@ dependencies = [
   "ipywidgets",
   "jax",
   "graphviz>=0.21",
+  "jupyterlab>=4.5.7",
+  "pydantic>=2.13.5",
 ]
 
 [dependency-groups]
