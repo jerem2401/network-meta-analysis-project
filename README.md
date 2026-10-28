@@ -1,0 +1,61 @@
+# Network Meta-Analysis
+
+## Goal of the project
+
+Applying [Bayesian meta-analysis framework developed for clinical trials](#dias-book) to relative binding free energy networks.
+
+- [x] [Explore bibliography](#bibliography)
+- [x] [Porting some WinBUGS meta-analysis to PyMC5](#porting-winbugs-meta-analysis-to-pymc5) to (i) get to know how to use PyMC and (ii) have a deeper practical understanding of meta-analysis
+- [ ] comparison with frequentist MLE methods
+
+
+## Python environment
+Managed by `uv` (Python 3.11), use the `uv.lock` file for reproducibility:
+
+```bash
+uv sync  # create .venv with the locked dependencies
+```
+
+Then open the notebook in your editor and select the `.venv` Python environment as the Jupyter kernel.
+
+## Repository layout
+
+- `beta_blockers.ipynb`: PyMC port of the beta-blockers meta-analysis (see below).
+- `posterior_equivalence.py`: bootstrap test of whether two posterior samples are indistinguishable, used to compare PyMC with WinBUGS.
+- `data/`: trial data (`beta_blockers.csv`) and WinBUGS posterior chains (`d_chain_*.txt`: mean treatment effect, `sd_chain_*.txt`: between-trial standard deviation).
+- `archive/`: earlier exploratory notebooks.
+
+## Porting WinBUGS meta-analysis to PyMC5
+
+### [Meta-analysis of 22 trials of beta-blockers](./beta_blockers.ipynb)
+
+Reproduces with PyMC the random-effects meta-analysis of 22 trials of beta-blockers to prevent mortality after myocardial infarction (section 2.1 of [NICE DSU TSD2](#dias-tsd2)): binomial likelihood, logit link, normal random effects, and the priors of the published WinBUGS code.
+
+- **Model**: non-centered parametrization of the random effects and `target_accept=0.95`, which remove the divergences of the centered version. The notebook's appendix explains why, using the Hessian of the posterior.
+- **Validation**: divergence, R-hat, ESS and BFMI checks, posterior predictive check, trace and pair plots.
+- **Comparison with WinBUGS**: the posterior summaries agree (mean treatment effect −0.249 vs −0.248 on the log odds ratio scale, between-trial standard deviation 0.133 vs 0.140). A bootstrap test finds both posteriors indistinguishable at WinBUGS' Monte Carlo precision, except for the probability mass near σ = 0, where the comparison is inconclusive.
+
+## Bibliography
+
+### Network meta-analysis
+
+<a id="dias-book"></a>
+- Dias, S., Ades, A.E., Welton, N.J., Jansen, J.P. & Sutton, A.J. Network Meta-Analysis for Decision-Making. Wiley (2018). https://doi.org/10.1002/9781118951651
+<a id="dias-tsd2"></a>
+- Dias, S., Welton, N.J., Sutton, A.J. & Ades, A.E. NICE DSU Technical Support Document 2: A Generalised Linear Modelling Framework for Pairwise and Network Meta-Analysis of Randomised Controlled Trials. 2011; last updated September 2016. https://www.ncbi.nlm.nih.gov/books/NBK310366/ (also available from http://www.nicedsu.org.uk)
+- University of Sheffield, NICE DSU. WinBUGS code for TSD2 (file `TSD2-1aRE_Bi_logit_pair.odc`). https://sheffield.ac.uk/media/34177/download?attachment
+- Code from Abraham Flaxman porting OpenBUGS blocker meta-analysis of 22 trials of beta-blockers to PyMC2: https://github.com/aflaxman/pymc-examples/blob/master/blockers_bayesian_meta-analysis.ipynb
+
+### Bayesian inference and MCMC
+
+- Betancourt, M. A Conceptual Introduction to Hamiltonian Monte Carlo. arXiv (2017). https://arxiv.org/abs/1701.02434
+- Hoffman, M.D. & Gelman, A. The No-U-Turn Sampler: Adaptively Setting Path Lengths in Hamiltonian Monte Carlo. Journal of Machine Learning Research 15, 1593–1623 (2014). https://www.jmlr.org/papers/volume15/hoffman14a/hoffman14a.pdf
+- Vehtari, A., Gelman, A., Simpson, D., Carpenter, B. & Bürkner, P.-C. Rank-Normalization, Folding, and Localization: An Improved R̂ for Assessing Convergence of MCMC (with Discussion). Bayesian Analysis 16(2), 667–718 (2021). https://doi.org/10.1214/20-BA1221
+- Arroyuelo, A. Diagnosing Biased Inference with Divergences. In: PyMC Examples, PyMC Team. https://doi.org/10.5281/zenodo.5654871
+- PyMC Developers. pymc.NUTS documentation (v5.9.1). https://www.pymc.io/projects/docs/en/v5.9.1/api/generated/pymc.NUTS.html
+- Stan Development Team. Stan User's Guide, Posterior predictive checks: posterior p-values. https://mc-stan.org/docs/stan-users-guide/posterior-predictive-checks.html#posterior-p-values
+
+### Equivalence testing and bootstrap
+
+- Etz, A. et al. The HDI + ROPE decision rule is logically incoherent but we can fix it. Psychological Methods (2024). https://par.nsf.gov/biblio/10562001
+- Efron, B. & Tibshirani, R.J. An Introduction to the Bootstrap. Chapman & Hall/CRC (1993).
