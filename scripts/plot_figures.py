@@ -21,6 +21,8 @@ from pathlib import Path
 import matplotlib.pyplot as plt
 import numpy as np
 import pandas as pd
+from scipy.ndimage import gaussian_filter
+from scipy.stats import gaussian_kde
 
 warnings.filterwarnings("ignore", message="ArviZ is undergoing a major refactor")
 import arviz as az  # noqa: E402
@@ -59,11 +61,27 @@ def thin(samples: np.ndarray) -> np.ndarray:
     return np.array([chain[::step] for chain in samples]).ravel()
 
 
+def hdr_levels(density: np.ndarray, masses: tuple[float, ...]) -> list[float]:
+    """Density thresholds whose super-level sets hold the given probability masses."""
+    flat = np.sort(density.ravel())[::-1]
+    cum = np.cumsum(flat) / flat.sum()
+    return [float(flat[min(np.searchsorted(cum, m), flat.size - 1)]) for m in masses]
+
+
+def density_grid(x: np.ndarray, y: np.ndarray, xlim, ylim, bins=(220, 260), smooth=1.6):
+    """Histogram density on a regular grid, lightly smoothed; returns centres and density."""
+    h, xe, ye = np.histogram2d(x, y, bins=bins, range=[xlim, ylim], density=True)
+    h = gaussian_filter(h, smooth)
+    return 0.5 * (xe[1:] + xe[:-1]), 0.5 * (ye[1:] + ye[:-1]), h.T
+
+
 def funnel(draws: pd.DataFrame) -> None:
     main = draws[draws["run"] == "main"]
     cen = draws[draws["run"] == "centered"]
     non = draws[draws["run"] == "non_centered_default"]
-    ylim = (-8, 0.5)
+    ylim = (-8.0, 0.4)
+    masses = (0.5, 0.8, 0.95, 0.99)
+    shades = ["#d9e8e8", "#a9cfcf", "#5fa8a9", "#0f7c80"]  # 99 % (lightest) to 50 % (darkest)
 
     def dev(run):
         return (run["relative_effect_trial_1"] - run["mean_treatment_effect"]).to_numpy()
@@ -71,96 +89,149 @@ def funnel(draws: pd.DataFrame) -> None:
     def log_sigma(run):
         return np.log(run["between_trial_variability"].to_numpy())
 
-    c_div, n_div = cen["diverging"].to_numpy(bool), non["diverging"].to_numpy(bool)
-    z = dev(non) / non["between_trial_variability"].to_numpy()
+    c_div = cen["diverging"].to_numpy(bool)
+    n_div = non["diverging"].to_numpy(bool)
+    z_main = dev(main) / main["between_trial_variability"].to_numpy()
+    z_non = dev(non) / non["between_trial_variability"].to_numpy()
 
-    fig, ax = plt.subplots(1, 3, figsize=(15, 4.6), gridspec_kw={"width_ratios": [1.15, 1.15, 0.9]})
-    ax[0].scatter(
-        dev(main),
-        log_sigma(main),
-        s=2,
-        color=GREY,
-        alpha=0.25,
-        lw=0,
-        label="the full funnel (final run)",
-    )
-    ax[0].scatter(
-        dev(cen)[~c_div],
-        log_sigma(cen)[~c_div],
-        s=3,
-        color=TEAL,
-        alpha=0.5,
-        lw=0,
-        label="centered run",
-    )
-    ax[0].scatter(
-        dev(cen)[c_div],
-        log_sigma(cen)[c_div],
-        s=22,
-        color=ORANGE,
-        lw=0,
-        label=f"divergences ({c_div.sum()})",
-    )
-    ax[0].set(
-        xlim=(-1.2, 1.2),
-        ylim=ylim,
-        xlabel="trial 1 effect minus mean, $\\delta_1 - d$",
-        ylabel="$\\log \\sigma$",
-    )
-    ax[0].set_title("(a) The problem: a funnel", loc="left", color=INK)
+    with plt.rc_context(
+        {"font.family": ["Inter", "DejaVu Sans"], "font.size": 11, "axes.titlesize": 12.5}
+    ):
+        fig = plt.figure(figsize=(15, 5.3))
+        gs = fig.add_gridspec(1, 3, width_ratios=[1.2, 1.2, 0.75], wspace=0.12)
+        ax = [fig.add_subplot(gs[0])]
+        ax += [fig.add_subplot(gs[i], sharey=ax[0]) for i in (1, 2)]
 
-    ax[1].scatter(
-        z[~n_div],
-        log_sigma(non)[~n_div],
-        s=3,
-        color=TEAL,
-        alpha=0.4,
-        lw=0,
-        label="non-centered run",
-    )
-    ax[1].scatter(
-        z[n_div],
-        log_sigma(non)[n_div],
-        s=22,
-        color=ORANGE,
-        lw=0,
-        label=f"divergences ({n_div.sum()})",
-    )
-    ax[1].set(xlim=(-4, 4), ylim=ylim, xlabel="$z_1 = (\\delta_1 - d)/\\sigma$")
-    ax[1].set_title("(b) The fix: same model, new coordinates", loc="left", color=INK)
+        def regions(a, x, y, xlim):
+            xc, yc, d = density_grid(x, y, xlim, ylim)
+            lv = hdr_levels(d, masses)[::-1] + [d.max() * 1.01]
+            a.contourf(xc, yc, d, levels=lv, colors=shades, antialiased=True)
 
-    bins = np.linspace(*ylim, 50)
-    ax[2].hist(
-        log_sigma(main),
-        bins,
-        density=True,
-        orientation="horizontal",
-        color=GREY,
-        alpha=0.6,
-        label="final run",
-    )
-    ax[2].hist(
-        log_sigma(cen),
-        bins,
-        density=True,
-        orientation="horizontal",
-        color=TEAL,
-        alpha=0.6,
-        label="centered run",
-    )
-    ax[2].set(ylim=ylim, xticks=[], xlabel="posterior of $\\log \\sigma$")
-    ax[2].set_title("(c) The cost: small σ missed", loc="left", color=INK)
-    for a in ax:
-        a.legend(frameon=False, labelcolor=INK, fontsize=10, loc="lower right", markerscale=3)
-    fig.tight_layout()
-    fig.savefig(OUT / "funnel.png", dpi=200)
+        # (a) the centered run inside the true funnel
+        regions(ax[0], dev(main), log_sigma(main), (-1.2, 1.2))
+        floor = log_sigma(cen).min()
+        ax[0].axhspan(ylim[0], floor, color=ORANGE, alpha=0.06, lw=0)
+        ax[0].axhline(floor, color=ORANGE, lw=1, ls=(0, (4, 3)))
+        ax[0].scatter(dev(cen)[~c_div], log_sigma(cen)[~c_div], s=2.5, color=INK, alpha=0.18, lw=0)
+        ax[0].scatter(
+            dev(cen)[c_div],
+            log_sigma(cen)[c_div],
+            s=26,
+            color=ORANGE,
+            edgecolor="white",
+            lw=0.6,
+            zorder=3,
+        )
+        ax[0].text(
+            0.62,
+            floor - 0.25,
+            "the centered run\nnever goes below",
+            color=ORANGE,
+            fontsize=10,
+            va="top",
+            ha="left",
+        )
+        ax[0].set(xlim=(-1.2, 1.2), xlabel="trial 1 effect minus mean,  $\\delta_1 - d$")
+        ax[0].set_title(
+            "Centered: the sampler stalls at the neck", loc="left", color=INK, fontweight="semibold"
+        )
+
+        # (b) the same posterior in the non-centered coordinate
+        regions(ax[1], z_main, log_sigma(main), (-4.2, 4.2))
+        ax[1].scatter(
+            z_non[n_div],
+            log_sigma(non)[n_div],
+            s=26,
+            color=ORANGE,
+            edgecolor="white",
+            lw=0.6,
+            zorder=3,
+        )
+        ax[1].set(xlim=(-4.2, 4.2), xlabel="$z_1 = (\\delta_1 - d)\\,/\\,\\sigma$")
+        ax[1].set_title(
+            "Non-centered: the funnel is gone", loc="left", color=INK, fontweight="semibold"
+        )
+
+        # (c) marginal of log sigma: what the centered run misses
+        grid = np.linspace(*ylim, 400)
+        k_main = gaussian_kde(log_sigma(main))(grid)
+        k_cen = gaussian_kde(log_sigma(cen))(grid)
+        missed = (main["between_trial_variability"] < np.exp(floor)).mean()
+        ax[2].fill_betweenx(grid, 0, k_main, color=shades[1], lw=0)
+        ax[2].fill_betweenx(grid, 0, k_main, where=grid < floor, color=ORANGE, alpha=0.35, lw=0)
+        ax[2].plot(k_main, grid, color=TEAL, lw=1.6)
+        ax[2].plot(k_cen, grid, color=INK, lw=1.3, ls=(0, (4, 2)))
+        ax[2].axhline(floor, color=ORANGE, lw=1, ls=(0, (4, 3)))
+        ax[2].text(
+            k_main.max() * 0.32,
+            floor - 0.9,
+            f"{missed:.0%} of the posterior\nmissed",
+            color=ORANGE,
+            fontsize=10,
+            va="top",
+        )
+        ax[2].set(
+            xlim=(0, k_main.max() * 1.12), xticks=[], xlabel="posterior density of $\\log\\sigma$"
+        )
+        ax[2].set_title("What it costs", loc="left", color=INK, fontweight="semibold")
+        ax[2].spines["bottom"].set_visible(False)
+
+        for a in ax:
+            a.set_ylim(ylim)
+            a.tick_params(length=0)
+            a.grid(axis="y", color=RULE, lw=0.6)
+            a.set_axisbelow(True)
+            for s in ("top", "right", "left"):
+                a.spines[s].set_visible(False)
+        ax[0].set_ylabel("$\\log \\sigma$")
+        for a in ax[1:]:
+            plt.setp(a.get_yticklabels(), visible=False)
+        sec = ax[2].secondary_yaxis("right", functions=(np.exp, np.log))
+        sec.set_yticks([0.001, 0.01, 0.1, 1])
+        sec.set_yticklabels(["0.001", "0.01", "0.1", "1"])
+        sec.set_ylabel("$\\sigma$", rotation=0, labelpad=10)
+        sec.tick_params(length=0)
+        sec.spines["right"].set_visible(False)
+
+        # one shared legend
+        from matplotlib.lines import Line2D
+        from matplotlib.patches import Patch
+
+        handles = [
+            Patch(color=c, label=f"{int(m * 100)} %")
+            for c, m in zip(shades, masses[::-1], strict=True)
+        ]
+        handles = handles[::-1] + [
+            Line2D([], [], marker="o", ls="", color=INK, alpha=0.4, ms=3, label="centered draws"),
+            Line2D(
+                [],
+                [],
+                marker="o",
+                ls="",
+                color=ORANGE,
+                mec="white",
+                ms=7,
+                label=f"divergences ({c_div.sum()} centered, {n_div.sum()} non-centered)",
+            ),
+            Line2D([], [], color=INK, ls=(0, (4, 2)), label="centered run, log σ"),
+        ]
+        fig.legend(
+            handles=handles,
+            loc="lower center",
+            ncol=7,
+            frameon=False,
+            fontsize=9.5,
+            labelcolor=INK,
+            bbox_to_anchor=(0.5, -0.01),
+            handlelength=1.4,
+            title="shaded: regions holding 50 to 99 % of the final run's posterior",
+            title_fontsize=9.5,
+        )
+        fig.subplots_adjust(left=0.05, right=0.95, top=0.9, bottom=0.25)
+        fig.savefig(OUT / "funnel.png", dpi=200)
     print(
-        "funnel: divergences centered",
-        int(c_div.sum()),
-        "non-centered (default)",
-        int(n_div.sum()),
-        f"| P(sigma < 0.02): centered {(cen['between_trial_variability'] < 0.02).mean():.3f}, "
-        f"final {(main['between_trial_variability'] < 0.02).mean():.3f}",
+        f"funnel: divergences centered {c_div.sum()}, non-centered (default) {n_div.sum()}; "
+        f"centered floor log sigma {floor:.2f}; final-run mass below it {missed:.3f}"
     )
 
 
