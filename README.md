@@ -16,22 +16,21 @@ Managed by `uv` (Python 3.11), use the `uv.lock` file for reproducibility:
 uv sync  # create .venv with the locked dependencies
 ```
 
-Then open the notebook in your editor and select the `.venv` Python environment as the Jupyter kernel.
+Then open `notebooks/beta_blockers.ipynb` in your editor and select the `.venv` Python environment as the Jupyter kernel.
 
 ## Repository layout
 
-- `beta_blockers.ipynb`: PyMC port of the beta-blockers meta-analysis (see below).
-- `posterior_equivalence.py`: bootstrap test of whether two posterior samples are indistinguishable, used to compare PyMC with WinBUGS.
-- `data/`: trial data (`beta_blockers.csv`) and WinBUGS posterior chains (`d_chain_*.txt`: mean treatment effect, `sd_chain_*.txt`: between-trial standard deviation).
-- `archive/`: earlier exploratory notebooks.
+- `notebooks/beta_blockers.ipynb`: PyMC port of the beta-blockers meta-analysis (see below).
+- `notebooks/posterior_equivalence.py`: bootstrap test of whether two posterior samples are indistinguishable, used to compare PyMC with WinBUGS.
+- `data/beta_blockers/`: trial data (`beta_blockers.csv`) and, in `winbugs/`, the WinBUGS posterior chains (`d_chain_*.txt`: mean treatment effect, `sd_chain_*.txt`: between-trial standard deviation).
 
 ## Porting WinBUGS meta-analysis to PyMC5
 
-### [Meta-analysis of 22 trials of beta-blockers](./beta_blockers.ipynb)
+### [Meta-analysis of 22 trials of beta-blockers](./notebooks/beta_blockers.ipynb)
 
 Reproduces with PyMC the random-effects meta-analysis of 22 trials of beta-blockers to prevent mortality after myocardial infarction (section 2.1 of [NICE DSU TSD2](#dias-tsd2)): binomial likelihood, logit link, normal random effects, and the priors of the published WinBUGS code.
 
-- **Model**: non-centered parametrization of the random effects and `target_accept=0.95`, which remove the divergences of the centered version. The notebook's appendix explains why, using the Hessian of the posterior.
+- **Model**: non-centered parametrization of the random effects and `target_accept=0.99`, which remove the divergences of the centered version. The notebook's appendix explains why, using the Hessian of the posterior.
 - **Validation**: divergence, R-hat, ESS and BFMI checks, posterior predictive check, trace and pair plots.
 - **Comparison with WinBUGS**: the posterior summaries agree (mean treatment effect −0.249 vs −0.248 on the log odds ratio scale, between-trial standard deviation 0.133 vs 0.140). A bootstrap test finds both posteriors indistinguishable at WinBUGS' Monte Carlo precision, except for the probability mass near σ = 0, where the comparison is inconclusive.
 
@@ -59,3 +58,7 @@ Reproduces with PyMC the random-effects meta-analysis of 22 trials of beta-block
 
 - Etz, A. et al. The HDI + ROPE decision rule is logically incoherent but we can fix it. Psychological Methods (2024). https://par.nsf.gov/biblio/10562001
 - Efron, B. & Tibshirani, R.J. An Introduction to the Bootstrap. Chapman & Hall/CRC (1993).
+
+## License
+
+MIT, see [LICENSE](./LICENSE).
