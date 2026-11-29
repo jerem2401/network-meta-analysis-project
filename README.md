@@ -23,6 +23,7 @@ Then open `notebooks/beta_blockers.ipynb` in your editor and select the `.venv` 
 - `notebooks/beta_blockers.ipynb`: PyMC port of the beta-blockers meta-analysis (see below).
 - `notebooks/posterior_equivalence.py`: bootstrap test of whether two posterior samples are indistinguishable, used to compare PyMC with WinBUGS.
 - `data/beta_blockers/`: trial data (`beta_blockers.csv`) and, in `winbugs/`, the WinBUGS posterior chains (`d_chain_*.txt`: mean treatment effect, `sd_chain_*.txt`: between-trial standard deviation).
+- `scripts/fit_toy_funnel.py`, `scripts/plot_toy_funnel.py`: the one-level toy model of Betancourt & Girolami (2013) fitted to the same trials, centred and non-centred; the draws are saved in `data/beta_blockers/toy_funnel_draws.csv` and the funnel figure is plotted from them.
 
 ## Porting WinBUGS meta-analysis to PyMC5
 
@@ -47,6 +48,8 @@ Reproduces with PyMC the random-effects meta-analysis of 22 trials of beta-block
 
 ### Bayesian inference and MCMC
 
+- Betancourt, M. & Girolami, M. Hamiltonian Monte Carlo for Hierarchical Models. arXiv (2013). https://arxiv.org/abs/1312.0906
+- Neal, R.M. MCMC Using Hamiltonian Dynamics. In: Handbook of Markov Chain Monte Carlo, ch. 5. Chapman & Hall/CRC (2011). https://arxiv.org/abs/1206.1901
 - Betancourt, M. A Conceptual Introduction to Hamiltonian Monte Carlo. arXiv (2017). https://arxiv.org/abs/1701.02434
 - Hoffman, M.D. & Gelman, A. The No-U-Turn Sampler: Adaptively Setting Path Lengths in Hamiltonian Monte Carlo. Journal of Machine Learning Research 15, 1593–1623 (2014). https://www.jmlr.org/papers/volume15/hoffman14a/hoffman14a.pdf
 - Vehtari, A., Gelman, A., Simpson, D., Carpenter, B. & Bürkner, P.-C. Rank-Normalization, Folding, and Localization: An Improved R̂ for Assessing Convergence of MCMC (with Discussion). Bayesian Analysis 16(2), 667–718 (2021). https://doi.org/10.1214/20-BA1221
