@@ -261,7 +261,20 @@ def funnel(draws: pd.DataFrame) -> None:
     )
 
 
+def paper_style(ax) -> None:
+    ax.tick_params(length=3, width=0.8, color=MUTED, labelsize=10.5)
+    for s in ("top", "right"):
+        ax.spines[s].set_visible(False)
+    for s in ("left", "bottom"):
+        ax.spines[s].set_color(MUTED)
+        ax.spines[s].set_linewidth(0.8)
+
+
 def comparison(draws: pd.DataFrame) -> None:
+    """Posterior overlay and the three equivalence tests of the notebook's section IV."""
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+
     main = draws[draws["run"] == "main"]
     winbugs = {
         name: np.array(
@@ -273,49 +286,140 @@ def comparison(draws: pd.DataFrame) -> None:
         "d": (thin(winbugs["d"]), thin(by_chain(main, "mean_treatment_effect"))),
         "sigma": (thin(winbugs["sd"]), thin(by_chain(main, "between_trial_variability"))),
     }
+    rc = {
+        "font.family": ["Inter", "DejaVu Sans"],
+        "font.size": 11,
+        "mathtext.fontset": "dejavusans",
+    }
 
-    fig, axes = plt.subplots(1, 2, figsize=(10, 3.8))
-    for ax, (wb, py), label in zip(
-        axes,
-        pairs.values(),
-        ("mean treatment effect $d$ (log odds ratio)", "between-trial SD $\\sigma$"),
-        strict=True,
+    # --- posteriors: d and sigma, WinBUGS against PyMC
+    with plt.rc_context(rc):
+        fig, axes = plt.subplots(1, 2, figsize=(7.4, 3.3))
+        labels = ("$d$   (mean log odds ratio)", "$\\sigma$   (between-trial SD)")
+        for ax, (key, (wb, py)), label, letter in zip(
+            axes, pairs.items(), labels, "AB", strict=True
+        ):
+            lo, hi = np.percentile(np.r_[wb, py], [0.1, 99.9])
+            bins = np.linspace(0 if key == "sigma" else lo, hi, 45)
+            ax.hist(wb, bins, density=True, color=ORANGE, alpha=0.35, lw=0)
+            ax.hist(py, bins, density=True, histtype="step", color=TEAL, lw=1.6)
+            ax.set_ylim(0, ax.get_ylim()[1] * 1.35)
+            ax.set_xlabel(label)
+            ax.set_yticks([])
+            ax.spines["left"].set_visible(False)
+            ax.set_title(f"$\\mathbf{{{letter}}}$", loc="left", fontsize=12, color=INK)
+            paper_style(ax)
+            ax.spines["left"].set_visible(False)
+        axes[0].legend(
+            handles=[
+                Patch(color=ORANGE, alpha=0.35, label=f"WinBUGS ({len(pairs['d'][0]):,} draws)"),
+                Line2D([], [], color=TEAL, lw=1.6, label=f"PyMC ({len(pairs['d'][1]):,} draws)"),
+            ],
+            frameon=False,
+            fontsize=9.5,
+            labelcolor=INK,
+            loc="upper left",
+        )
+        axes[1].legend(
+            handles=[
+                Patch(color=ORANGE, alpha=0.35, label=f"{len(pairs['sigma'][0]):,} draws"),
+                Line2D([], [], color=TEAL, lw=1.6, label=f"{len(pairs['sigma'][1]):,} draws"),
+            ],
+            frameon=False,
+            fontsize=9.5,
+            labelcolor=INK,
+            loc="upper right",
+        )
+        fig.tight_layout(w_pad=2)
+        fig.savefig(OUT / "posteriors.png", dpi=250)
+
+    # --- the three tests, with the same seed and steps as pe.compare_methods(seed=0)
+    wd, pd_ = pairs["d"]
+    ws, ps = pairs["sigma"]
+    boundary = pe.LowerBoundaryConcentrationDifference(
+        integrate_from=0, integrate_to=float(np.mean([np.median(ws), np.median(ps)]))
+    )
+    tests = []
+    for key, (wb, py), metrics in (
+        ("d", (wd, pd_), [pe.WassersteinMetric()]),
+        ("sigma", (ws, ps), [pe.WassersteinMetric(), boundary]),
     ):
-        bins = np.linspace(min(wb.min(), py.min()), max(wb.max(), py.max()), 60)
-        ax.hist(wb, bins, density=True, color=ORANGE, alpha=0.45, label="WinBUGS")
-        ax.hist(py, bins, density=True, color=TEAL, alpha=0.45, label="PyMC")
-        ax.set_xlabel(label)
-        ax.set_yticks([])
-    axes[0].legend(frameon=False, labelcolor=INK)
-    fig.tight_layout()
-    fig.savefig(OUT / "posteriors.png", dpi=200)
+        rng = np.random.default_rng(0)
+        obs = pe.bootstrap_stats(wb, py, metrics, 10_000, rng)
+        null = pe.two_stage_null_stats(wb, metrics, 10_000, rng, n_x=len(wb), n_y=len(py))
+        for m in metrics:
+            res = pe.rope_ci_decision(obs[m.name], null[m.name], 0.90, 95, rope_lower=0.0)
+            tests.append((key, m.name, obs[m.name], null[m.name], res))
 
-    # Same steps and seed as pe.compare_methods(seed=0) in the notebook's section IV
-    wb, py = pairs["sigma"]
-    rng = np.random.default_rng(0)
-    metric = [pe.WassersteinMetric()]
-    obs = pe.bootstrap_stats(wb, py, metric, 10_000, rng)["wasserstein"]
-    null = pe.two_stage_null_stats(wb, metric, 10_000, rng, n_x=len(wb), n_y=len(py))["wasserstein"]
-    res = pe.rope_ci_decision(obs, null, 0.90, 95, rope_lower=0.0)
-    fig, ax = plt.subplots(figsize=(8, 3.6))
-    bins = np.linspace(0, np.percentile(np.r_[obs, null], 99.8), 60)
-    ax.axvspan(
-        *res.rope, color=GREY, alpha=0.15, lw=0, label="ROPE: [0, 97.5th percentile of the null]"
-    )
-    ax.hist(null, bins, density=True, color=GREY, alpha=0.6, label="null: WinBUGS against itself")
-    ax.hist(obs, bins, density=True, color=TEAL, alpha=0.55, label="observed: PyMC against WinBUGS")
-    ax.hlines(
-        -0.04 * ax.get_ylim()[1], *res.ci, color=TEAL, lw=4, label="90 % interval of the observed"
-    )
-    ax.set_xlabel("Wasserstein distance $W_1$ between the two posteriors of $\\sigma$")
-    ax.set_yticks([])
-    ax.xaxis.set_major_locator(plt.MaxNLocator(5))
-    ax.legend(frameon=False, labelcolor=INK, fontsize=9, loc="upper right")
-    fig.tight_layout()
-    fig.savefig(OUT / "bootstrap.png", dpi=200)
-    print(
-        f"bootstrap (sigma): ROPE {res.rope[1]:.4f}, CI [{res.ci[0]:.4f}, {res.ci[1]:.4f}], {res.decision}"
-    )
+    titles = {
+        ("d", "wasserstein"): "$d$: whole shape  ($W_1$)",
+        ("sigma", "wasserstein"): "$\\sigma$: whole shape  ($W_1$)",
+        ("sigma", "lower_boundary_concentration_difference"): "$\\sigma$: mass near 0",
+    }
+    verdicts = {
+        "ACCEPT": ("indistinguishable", TEAL),
+        "INCONCLUSIVE": ("inconclusive", ORANGE),
+        "REJECT": ("different", ORANGE),
+    }
+    with plt.rc_context(rc):
+        fig, axes = plt.subplots(3, 1, figsize=(7.4, 6.4))
+        for ax, (key, name, obs, null, res), letter in zip(axes, tests, "ABC", strict=True):
+            top = np.percentile(np.r_[obs, null], 99.7)
+            bins = np.linspace(0, top, 60)
+            ax.axvspan(0, res.rope[1], color=GREY, alpha=0.14, lw=0)
+            ax.hist(null, bins, density=True, color=GREY, alpha=0.55, lw=0)
+            ax.hist(obs, bins, density=True, histtype="step", color=TEAL, lw=1.6)
+            ymax = ax.get_ylim()[1]
+            ax.set_ylim(-0.16 * ymax, ymax * 1.25)
+            y = -0.08 * ymax
+            ax.plot(res.ci, [y, y], color=TEAL, lw=3, solid_capstyle="butt")
+            ax.plot([res.rope[1]] * 2, [-0.16 * ymax, ymax], color=MUTED, lw=1, ls=(0, (3, 2)))
+            word, colour = verdicts[res.decision.split()[0]]
+            if word == "indistinguishable" and res.ci[1] > 0.97 * res.rope[1]:
+                word, colour = "indistinguishable, at the edge", ORANGE
+            ax.set_title(word, loc="right", fontsize=11, fontweight="semibold", color=colour)
+            ax.text(
+                0.99,
+                0.97,
+                f"90 % interval [{res.ci[0]:.4f}, {res.ci[1]:.4f}]   ROPE [0, {res.rope[1]:.4f}]",
+                transform=ax.transAxes,
+                ha="right",
+                va="top",
+                fontsize=9,
+                color=MUTED,
+                bbox={"facecolor": "white", "edgecolor": "none", "alpha": 0.85, "pad": 1.5},
+            )
+            ax.set_yticks([])
+            ax.set_xlim(0, top)
+            ax.set_title(
+                f"$\\mathbf{{{letter}}}$   {titles[(key, name)]}",
+                loc="left",
+                fontsize=11.5,
+                color=INK,
+            )
+            paper_style(ax)
+            ax.spines["left"].set_visible(False)
+            print(
+                f"{key} {name}: ROPE {res.rope[1]:.4f}, CI [{res.ci[0]:.4f}, {res.ci[1]:.4f}], "
+                f"{res.decision}"
+            )
+        axes[-1].set_xlabel("distance between the two posteriors")
+        fig.legend(
+            handles=[
+                Patch(color=GREY, alpha=0.55, label="null: WinBUGS against itself"),
+                Line2D([], [], color=TEAL, lw=1.6, label="observed: PyMC against WinBUGS"),
+                Line2D([], [], color=TEAL, lw=3, label="90 % interval of the observed"),
+                Patch(color=GREY, alpha=0.14, label="ROPE (up to the dashed line)"),
+            ],
+            loc="lower center",
+            ncol=2,
+            frameon=False,
+            fontsize=9.5,
+            labelcolor=INK,
+            bbox_to_anchor=(0.5, 0.0),
+        )
+        fig.tight_layout(rect=(0, 0.08, 1, 1), h_pad=1.4)
+        fig.savefig(OUT / "bootstrap.png", dpi=250)
 
 
 if __name__ == "__main__":
