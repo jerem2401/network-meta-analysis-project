@@ -76,12 +76,16 @@ def density_grid(x: np.ndarray, y: np.ndarray, xlim, ylim, bins=(220, 260), smoo
 
 
 def funnel(draws: pd.DataFrame) -> None:
+    """Square, paper-style figure: centered funnel with its marginal, non-centered plane, key."""
+    from matplotlib.lines import Line2D
+    from matplotlib.patches import Patch
+
     main = draws[draws["run"] == "main"]
     cen = draws[draws["run"] == "centered"]
     non = draws[draws["run"] == "non_centered_default"]
-    ylim = (-8.0, 0.4)
+    ylim = (-8.0, 0.3)
     masses = (0.5, 0.8, 0.95, 0.99)
-    shades = ["#d9e8e8", "#a9cfcf", "#5fa8a9", "#0f7c80"]  # 99 % (lightest) to 50 % (darkest)
+    shades = ["#0f7c80", "#5fa8a9", "#a9cfcf", "#dcebeb"]  # 50, 80, 95, 99 %
 
     def dev(run):
         return (run["relative_effect_trial_1"] - run["mean_treatment_effect"]).to_numpy()
@@ -93,142 +97,164 @@ def funnel(draws: pd.DataFrame) -> None:
     n_div = non["diverging"].to_numpy(bool)
     z_main = dev(main) / main["between_trial_variability"].to_numpy()
     z_non = dev(non) / non["between_trial_variability"].to_numpy()
+    floor = log_sigma(cen).min()
+    missed = (main["between_trial_variability"] < np.exp(floor)).mean()
+
+    def regions(ax, x, y, xlim):
+        xc, yc, d = density_grid(x, y, xlim, ylim)
+        levels = hdr_levels(d, masses[::-1]) + [d.max() * 1.01]  # 99 % ... 50 %, then the top
+        ax.contourf(xc, yc, d, levels=levels, colors=shades[::-1], antialiased=True)
+
+    def style(ax):
+        ax.set_ylim(ylim)
+        ax.tick_params(length=3, width=0.8, color=MUTED, labelsize=10.5)
+        for s in ("top", "right"):
+            ax.spines[s].set_visible(False)
+        for s in ("left", "bottom"):
+            ax.spines[s].set_color(MUTED)
+            ax.spines[s].set_linewidth(0.8)
+
+    def letter(ax, text, title):
+        ax.set_title(f"$\\mathbf{{{text}}}$   {title}", loc="left", fontsize=12, color=INK, pad=8)
 
     with plt.rc_context(
-        {"font.family": ["Inter", "DejaVu Sans"], "font.size": 11, "axes.titlesize": 12.5}
+        {"font.family": ["Inter", "DejaVu Sans"], "font.size": 11, "mathtext.fontset": "dejavusans"}
     ):
-        fig = plt.figure(figsize=(15, 5.3))
-        gs = fig.add_gridspec(1, 3, width_ratios=[1.2, 1.2, 0.75], wspace=0.12)
-        ax = [fig.add_subplot(gs[0])]
-        ax += [fig.add_subplot(gs[i], sharey=ax[0]) for i in (1, 2)]
+        fig = plt.figure(figsize=(7.4, 7.4))
+        gs = fig.add_gridspec(
+            2,
+            2,
+            width_ratios=[3, 1.15],
+            height_ratios=[1, 1],
+            hspace=0.34,
+            wspace=0.07,
+            left=0.11,
+            right=0.9,
+            top=0.94,
+            bottom=0.08,
+        )
+        ax_f = fig.add_subplot(gs[0, 0])
+        ax_m = fig.add_subplot(gs[0, 1], sharey=ax_f)
+        ax_z = fig.add_subplot(gs[1, 0])
+        ax_k = fig.add_subplot(gs[1, 1])
 
-        def regions(a, x, y, xlim):
-            xc, yc, d = density_grid(x, y, xlim, ylim)
-            lv = hdr_levels(d, masses)[::-1] + [d.max() * 1.01]
-            a.contourf(xc, yc, d, levels=lv, colors=shades, antialiased=True)
-
-        # (a) the centered run inside the true funnel
-        regions(ax[0], dev(main), log_sigma(main), (-1.2, 1.2))
-        floor = log_sigma(cen).min()
-        ax[0].axhspan(ylim[0], floor, color=ORANGE, alpha=0.06, lw=0)
-        ax[0].axhline(floor, color=ORANGE, lw=1, ls=(0, (4, 3)))
-        ax[0].scatter(dev(cen)[~c_div], log_sigma(cen)[~c_div], s=2.5, color=INK, alpha=0.18, lw=0)
-        ax[0].scatter(
+        # A: the centered run inside the posterior funnel
+        regions(ax_f, dev(main), log_sigma(main), (-1.1, 1.1))
+        ax_f.axhspan(ylim[0], floor, color=ORANGE, alpha=0.07, lw=0)
+        ax_f.axhline(floor, color=ORANGE, lw=1.1, ls=(0, (4, 3)))
+        ax_f.scatter(dev(cen)[~c_div], log_sigma(cen)[~c_div], s=2, color=INK, alpha=0.22, lw=0)
+        ax_f.scatter(
             dev(cen)[c_div],
             log_sigma(cen)[c_div],
-            s=26,
+            s=22,
             color=ORANGE,
             edgecolor="white",
             lw=0.6,
             zorder=3,
         )
-        ax[0].text(
-            0.62,
-            floor - 0.25,
-            "the centered run\nnever goes below",
+        ax_f.text(
+            -1.05,
+            floor - 0.3,
+            "lowest σ reached\nby the centered run",
             color=ORANGE,
             fontsize=10,
             va="top",
-            ha="left",
         )
-        ax[0].set(xlim=(-1.2, 1.2), xlabel="trial 1 effect minus mean,  $\\delta_1 - d$")
-        ax[0].set_title(
-            "Centered: the sampler stalls at the neck", loc="left", color=INK, fontweight="semibold"
+        ax_f.set(
+            xlim=(-1.1, 1.1),
+            xlabel="$\\delta_1 - d$   (trial 1 effect minus mean)",
+            ylabel="$\\log\\,\\sigma$",
         )
+        ax_f.set_xticks([-1, -0.5, 0, 0.5, 1])
+        letter(ax_f, "A", "Centered: stuck above the neck")
+        style(ax_f)
 
-        # (b) the same posterior in the non-centered coordinate
-        regions(ax[1], z_main, log_sigma(main), (-4.2, 4.2))
-        ax[1].scatter(
-            z_non[n_div],
-            log_sigma(non)[n_div],
-            s=26,
-            color=ORANGE,
-            edgecolor="white",
-            lw=0.6,
-            zorder=3,
-        )
-        ax[1].set(xlim=(-4.2, 4.2), xlabel="$z_1 = (\\delta_1 - d)\\,/\\,\\sigma$")
-        ax[1].set_title(
-            "Non-centered: the funnel is gone", loc="left", color=INK, fontweight="semibold"
-        )
-
-        # (c) marginal of log sigma: what the centered run misses
+        # B: marginal of log sigma
         grid = np.linspace(*ylim, 400)
         k_main = gaussian_kde(log_sigma(main))(grid)
         k_cen = gaussian_kde(log_sigma(cen))(grid)
-        missed = (main["between_trial_variability"] < np.exp(floor)).mean()
-        ax[2].fill_betweenx(grid, 0, k_main, color=shades[1], lw=0)
-        ax[2].fill_betweenx(grid, 0, k_main, where=grid < floor, color=ORANGE, alpha=0.35, lw=0)
-        ax[2].plot(k_main, grid, color=TEAL, lw=1.6)
-        ax[2].plot(k_cen, grid, color=INK, lw=1.3, ls=(0, (4, 2)))
-        ax[2].axhline(floor, color=ORANGE, lw=1, ls=(0, (4, 3)))
-        ax[2].text(
-            k_main.max() * 0.32,
-            floor - 0.9,
-            f"{missed:.0%} of the posterior\nmissed",
+        ax_m.fill_betweenx(grid, 0, k_main, color=shades[2], lw=0)
+        ax_m.fill_betweenx(grid, 0, k_main, where=grid <= floor, color=ORANGE, alpha=0.45, lw=0)
+        ax_m.plot(k_main, grid, color=TEAL, lw=1.4)
+        ax_m.plot(k_cen, grid, color=INK, lw=1.2, ls=(0, (3, 2)))
+        ax_m.axhline(floor, color=ORANGE, lw=1.1, ls=(0, (4, 3)))
+        ax_m.text(
+            0.06 * k_main.max(),
+            floor - 1.2,
+            f"{missed:.0%}\nmissed",
             color=ORANGE,
-            fontsize=10,
+            fontsize=11,
+            fontweight="semibold",
             va="top",
         )
-        ax[2].set(
-            xlim=(0, k_main.max() * 1.12), xticks=[], xlabel="posterior density of $\\log\\sigma$"
-        )
-        ax[2].set_title("What it costs", loc="left", color=INK, fontweight="semibold")
-        ax[2].spines["bottom"].set_visible(False)
-
-        for a in ax:
-            a.set_ylim(ylim)
-            a.tick_params(length=0)
-            a.grid(axis="y", color=RULE, lw=0.6)
-            a.set_axisbelow(True)
-            for s in ("top", "right", "left"):
-                a.spines[s].set_visible(False)
-        ax[0].set_ylabel("$\\log \\sigma$")
-        for a in ax[1:]:
-            plt.setp(a.get_yticklabels(), visible=False)
-        sec = ax[2].secondary_yaxis("right", functions=(np.exp, np.log))
+        ax_m.set(xlim=(0, k_main.max() * 1.1), xticks=[])
+        ax_m.set_xlabel("density", color=MUTED, fontsize=10)
+        plt.setp(ax_m.get_yticklabels(), visible=False)
+        letter(ax_m, "B", "log σ")
+        style(ax_m)
+        sec = ax_m.secondary_yaxis("right", functions=(np.exp, np.log))
         sec.set_yticks([0.001, 0.01, 0.1, 1])
         sec.set_yticklabels(["0.001", "0.01", "0.1", "1"])
-        sec.set_ylabel("$\\sigma$", rotation=0, labelpad=10)
-        sec.tick_params(length=0)
-        sec.spines["right"].set_visible(False)
+        sec.tick_params(length=3, width=0.8, color=MUTED, labelsize=10)
+        sec.spines["right"].set_color(MUTED)
+        sec.set_ylabel("σ", rotation=0, labelpad=8, va="center")
 
-        # one shared legend
-        from matplotlib.lines import Line2D
-        from matplotlib.patches import Patch
-
-        handles = [
-            Patch(color=c, label=f"{int(m * 100)} %")
-            for c, m in zip(shades, masses[::-1], strict=True)
-        ]
-        handles = handles[::-1] + [
-            Line2D([], [], marker="o", ls="", color=INK, alpha=0.4, ms=3, label="centered draws"),
-            Line2D(
-                [],
-                [],
-                marker="o",
-                ls="",
-                color=ORANGE,
-                mec="white",
-                ms=7,
-                label=f"divergences ({c_div.sum()} centered, {n_div.sum()} non-centered)",
-            ),
-            Line2D([], [], color=INK, ls=(0, (4, 2)), label="centered run, log σ"),
-        ]
-        fig.legend(
-            handles=handles,
-            loc="lower center",
-            ncol=7,
-            frameon=False,
-            fontsize=9.5,
-            labelcolor=INK,
-            bbox_to_anchor=(0.5, -0.01),
-            handlelength=1.4,
-            title="shaded: regions holding 50 to 99 % of the final run's posterior",
-            title_fontsize=9.5,
+        # C: the same posterior in the non-centered coordinate
+        regions(ax_z, z_main, log_sigma(main), (-4.2, 4.2))
+        ax_z.scatter(
+            z_non[n_div],
+            log_sigma(non)[n_div],
+            s=22,
+            color=ORANGE,
+            edgecolor="white",
+            lw=0.6,
+            zorder=3,
         )
-        fig.subplots_adjust(left=0.05, right=0.95, top=0.9, bottom=0.25)
-        fig.savefig(OUT / "funnel.png", dpi=200)
+        ax_z.set(
+            xlim=(-4.2, 4.2),
+            xlabel="$z_1 = (\\delta_1 - d)\\,/\\,\\sigma$",
+            ylabel="$\\log\\,\\sigma$",
+        )
+        letter(ax_z, "C", "Non-centered: no funnel")
+        style(ax_z)
+
+        # Key
+        ax_k.axis("off")
+        handles = [
+            Patch(color=c, label=f"{int(m * 100)} % region")
+            for c, m in zip(shades, masses, strict=True)
+        ]
+        handles += [
+            Line2D([], [], marker="o", ls="", color=INK, alpha=0.5, ms=3.5, label="centered draws"),
+            Line2D(
+                [], [], marker="o", ls="", color=ORANGE, mec="white", ms=7.5, label="divergences"
+            ),
+            Line2D([], [], color=TEAL, lw=1.4, label="final run"),
+            Line2D([], [], color=INK, lw=1.2, ls=(0, (3, 2)), label="centered run"),
+        ]
+        ax_k.legend(
+            handles=handles,
+            loc="upper left",
+            frameon=False,
+            fontsize=10,
+            labelcolor=INK,
+            handlelength=1.3,
+            borderaxespad=0.2,
+            title="Posterior of the final\nrun (A, C)",
+            title_fontsize=10,
+            alignment="left",
+        )
+        ax_k.text(
+            0.02,
+            0.02,
+            f"Divergences: {c_div.sum()} of {c_div.size:,}\n(centered, A) and {n_div.sum()} of "
+            f"{n_div.size:,}\n(non-centered, default\nsettings, C).",
+            transform=ax_k.transAxes,
+            fontsize=9.5,
+            color=MUTED,
+            va="bottom",
+        )
+        fig.savefig(OUT / "funnel.png", dpi=250)
     print(
         f"funnel: divergences centered {c_div.sum()}, non-centered (default) {n_div.sum()}; "
         f"centered floor log sigma {floor:.2f}; final-run mass below it {missed:.3f}"
