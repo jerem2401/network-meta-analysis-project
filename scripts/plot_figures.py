@@ -427,19 +427,19 @@ def rope_rule() -> None:
     """Schematic of the ROPE decision rule (no data): three observed intervals against one ROPE."""
     rc = {"font.family": ["Inter", "DejaVu Sans"], "font.size": 11}
     cases = [
-        ("inside: indistinguishable", (0.12, 0.55), TEAL),
-        ("overlapping: inconclusive", (0.45, 0.95), ORANGE),
-        ("outside: different", (0.85, 1.25), INK),
+        ("inside:\nindistinguishable", (0.12, 0.55), TEAL),
+        ("overlapping:\ninconclusive", (0.45, 0.95), ORANGE),
+        ("outside:\ndifferent", (0.85, 1.25), INK),
     ]
     rope = 0.7
     with plt.rc_context(rc):
-        fig, ax = plt.subplots(figsize=(7.4, 2.4))
+        fig, ax = plt.subplots(figsize=(4.6, 3.0))
         ax.axvspan(0, rope, color=GREY, alpha=0.18, lw=0)
         ax.axvline(rope, color=MUTED, lw=1, ls=(0, (3, 2)))
         ax.text(
             0.03,
             3.3,
-            "ROPE: 0 to the null's\n97.5th percentile",
+            "ROPE",
             ha="left",
             va="center",
             fontsize=9.5,
@@ -448,14 +448,10 @@ def rope_rule() -> None:
         for i, (label, (lo, hi), colour) in enumerate(cases):
             y = 2.4 - i
             ax.plot([lo, hi], [y, y], color=colour, lw=5, solid_capstyle="butt")
-            ax.text(
-                1.38, y, label, va="center", fontsize=10.5, color=colour, fontweight="semibold"
-            )
+            ax.text(1.38, y, label, va="center", fontsize=11, color=colour, fontweight="semibold")
         ax.set(xlim=(0, 2.25), ylim=(0, 4.1), yticks=[])
         ax.set_xticks([0, rope], ["0", "ROPE edge"])
-        ax.set_xlabel(
-            "distance between the two posteriors  (90 % interval of the observed)", fontsize=10
-        )
+        ax.set_xlabel("90 % interval of the observed distance", fontsize=10)
         paper_style(ax)
         ax.spines["left"].set_visible(False)
         fig.tight_layout()
