@@ -159,11 +159,8 @@ def funnel(draws: pd.DataFrame) -> None:
         int(c_div.sum()),
         "non-centered (default)",
         int(n_div.sum()),
-        "| P(sigma < 0.02): centered %.3f, final %.3f"
-        % (
-            (cen["between_trial_variability"] < 0.02).mean(),
-            (main["between_trial_variability"] < 0.02).mean(),
-        ),
+        f"| P(sigma < 0.02): centered {(cen['between_trial_variability'] < 0.02).mean():.3f}, "
+        f"final {(main['between_trial_variability'] < 0.02).mean():.3f}",
     )
 
 
@@ -185,6 +182,7 @@ def comparison(draws: pd.DataFrame) -> None:
         axes,
         pairs.values(),
         ("mean treatment effect $d$ (log odds ratio)", "between-trial SD $\\sigma$"),
+        strict=True,
     ):
         bins = np.linspace(min(wb.min(), py.min()), max(wb.max(), py.max()), 60)
         ax.hist(wb, bins, density=True, color=ORANGE, alpha=0.45, label="WinBUGS")
