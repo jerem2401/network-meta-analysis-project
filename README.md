@@ -32,7 +32,7 @@ Reproduces with PyMC the random-effects meta-analysis of 22 trials of beta-block
 
 - **Model**: non-centered parametrization of the random effects and `target_accept=0.99`, which remove the divergences of the centered version. The notebook's appendix explains why, using the Hessian of the posterior.
 - **Validation**: divergence, R-hat, ESS and BFMI checks, posterior predictive check, trace and pair plots.
-- **Comparison with WinBUGS**: the posterior summaries agree (mean treatment effect −0.249 vs −0.248 on the log odds ratio scale, between-trial standard deviation 0.133 vs 0.140). A bootstrap test finds both posteriors indistinguishable at WinBUGS' Monte Carlo precision, except for the probability mass near σ = 0, where the comparison is inconclusive.
+- **Comparison with WinBUGS**: the posterior summaries agree (mean treatment effect −0.250 vs −0.248 on the log odds ratio scale, between-trial standard deviation 0.134 vs 0.140). A bootstrap test finds the mean treatment effect indistinguishable at WinBUGS' Monte Carlo precision. For the between-trial standard deviation the comparison is borderline (it depends on the PyMC seed, see the notebook's appendix 3) and inconclusive for the probability mass near σ = 0, both limited by WinBUGS' ~470 effective draws of σ.
 
 ## Bibliography
 
