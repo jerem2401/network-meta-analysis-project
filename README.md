@@ -6,7 +6,7 @@ Applying [Bayesian meta-analysis framework developed for clinical trials](#dias-
 
 - [x] [Explore bibliography](#bibliography)
 - [x] [Porting some WinBUGS meta-analysis to PyMC5](#porting-winbugs-meta-analysis-to-pymc5) to (i) get to know how to use PyMC and (ii) have a deeper practical understanding of meta-analysis
-- [ ] comparison with frequentist MLE methods
+- [ ] Apply to RBFE
 
 
 ## Python environment
