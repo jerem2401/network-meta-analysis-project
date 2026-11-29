@@ -7,6 +7,7 @@ Outputs, in the output folder (default: figures/):
 - funnel.png: (a) the centered run cannot follow the funnel, (b) the non-centered coordinate
   removes it, (c) the centered run misses small values of sigma;
 - posteriors.png: PyMC and WinBUGS posteriors of d and sigma after thinning;
+- rope_rule.png: schematic of the ROPE decision rule;
 - bootstrap.png: observed and null bootstrap distributions of the Wasserstein distance for sigma,
   with the ROPE and the observed 90 % interval, exactly as in the notebook's section IV.
 
@@ -422,9 +423,49 @@ def comparison(draws: pd.DataFrame) -> None:
         fig.savefig(OUT / "bootstrap.png", dpi=250)
 
 
+def rope_rule() -> None:
+    """Schematic of the ROPE decision rule (no data): three observed intervals against one ROPE."""
+    rc = {"font.family": ["Inter", "DejaVu Sans"], "font.size": 11}
+    cases = [
+        ("inside: indistinguishable", (0.12, 0.55), TEAL),
+        ("overlapping: inconclusive", (0.45, 0.95), ORANGE),
+        ("outside: different", (0.85, 1.25), INK),
+    ]
+    rope = 0.7
+    with plt.rc_context(rc):
+        fig, ax = plt.subplots(figsize=(7.4, 2.4))
+        ax.axvspan(0, rope, color=GREY, alpha=0.18, lw=0)
+        ax.axvline(rope, color=MUTED, lw=1, ls=(0, (3, 2)))
+        ax.text(
+            0.03,
+            3.3,
+            "ROPE: 0 to the null's\n97.5th percentile",
+            ha="left",
+            va="center",
+            fontsize=9.5,
+            color=MUTED,
+        )
+        for i, (label, (lo, hi), colour) in enumerate(cases):
+            y = 2.4 - i
+            ax.plot([lo, hi], [y, y], color=colour, lw=5, solid_capstyle="butt")
+            ax.text(
+                1.38, y, label, va="center", fontsize=10.5, color=colour, fontweight="semibold"
+            )
+        ax.set(xlim=(0, 2.25), ylim=(0, 4.1), yticks=[])
+        ax.set_xticks([0, rope], ["0", "ROPE edge"])
+        ax.set_xlabel(
+            "distance between the two posteriors  (90 % interval of the observed)", fontsize=10
+        )
+        paper_style(ax)
+        ax.spines["left"].set_visible(False)
+        fig.tight_layout()
+        fig.savefig(OUT / "rope_rule.png", dpi=250)
+
+
 if __name__ == "__main__":
     OUT.mkdir(parents=True, exist_ok=True)
     saved = pd.read_csv(DATA / "pymc_draws.csv")
     funnel(saved)
     comparison(saved)
+    rope_rule()
     print(f"figures written to {OUT}")
