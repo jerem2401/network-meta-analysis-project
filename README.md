@@ -23,7 +23,8 @@ Then open `notebooks/beta_blockers.ipynb` in your editor and select the `.venv` 
 - `notebooks/beta_blockers.ipynb`: PyMC port of the beta-blockers meta-analysis (see below).
 - `notebooks/posterior_equivalence.py`: bootstrap test of whether two posterior samples are indistinguishable, used to compare PyMC with WinBUGS.
 - `data/beta_blockers/`: trial data (`beta_blockers.csv`) and, in `winbugs/`, the WinBUGS posterior chains (`d_chain_*.txt`: mean treatment effect, `sd_chain_*.txt`: between-trial standard deviation).
-- `scripts/fit_toy_funnel.py`, `scripts/plot_toy_funnel.py`: the one-level toy model of Betancourt & Girolami (2013) fitted to the same trials, centred and non-centred; the draws are saved in `data/beta_blockers/toy_funnel_draws.csv` and the funnel figure is plotted from them.
+- `data/beta_blockers/pymc_draws.csv`: draws saved by the notebook's last cell (mean effect, between-trial SD, trial 1 effect, divergence flags) for its three PyMC runs.
+- `scripts/plot_figures.py`: funnel, posterior and bootstrap figures, drawn from the saved draws and the WinBUGS chains without re-sampling.
 
 ## Porting WinBUGS meta-analysis to PyMC5
 
