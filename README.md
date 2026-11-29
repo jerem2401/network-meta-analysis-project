@@ -24,6 +24,7 @@ Then open `notebooks/beta_blockers.ipynb` in your editor and select the `.venv` 
 - `notebooks/posterior_equivalence.py`: bootstrap test of whether two posterior samples are indistinguishable, used to compare PyMC with WinBUGS.
 - `data/beta_blockers/`: trial data (`beta_blockers.csv`) and, in `winbugs/`, the WinBUGS posterior chains (`d_chain_*.txt`: mean treatment effect, `sd_chain_*.txt`: between-trial standard deviation).
 - `data/beta_blockers/pymc_draws.csv`: draws saved by the notebook's last cell (mean effect, between-trial SD, trial 1 effect, divergence flags) for its three PyMC runs.
+- `data/beta_blockers/trace_main.nc`, `trace_centered.nc`, `trace_non_centered_default.nc`: full posteriors of the same three runs (ArviZ NetCDF, without the deterministics `p_treatment`, `p_control`, `relative_effect`); the main run also holds its posterior predictive draws. Load with `az.from_netcdf(...)`.
 - `scripts/plot_figures.py`: funnel, posterior and bootstrap figures, drawn from the saved draws and the WinBUGS chains without re-sampling.
 
 ## Porting WinBUGS meta-analysis to PyMC5
