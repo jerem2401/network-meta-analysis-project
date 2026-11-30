@@ -26,6 +26,7 @@ Then open `notebooks/beta_blockers.ipynb` in your editor and select the `.venv` 
 - `data/beta_blockers/pymc_draws.csv`: draws saved by the notebook's last cell (mean effect, between-trial SD, trial 1 effect, divergence flags) for its three PyMC runs.
 - `data/beta_blockers/trace_main.nc`, `trace_centered.nc`, `trace_non_centered_default.nc`: full posteriors of the same three runs (ArviZ NetCDF, without the deterministics `p_treatment`, `p_control`, `relative_effect`); the main run also holds its posterior predictive draws. Load with `az.from_netcdf(...)`.
 - `scripts/plot_figures.py`: funnel, posterior and bootstrap figures, drawn from the saved draws and the WinBUGS chains without re-sampling.
+- `docs/`: the accompanying article, served by GitHub Pages at <https://jerem2401.github.io/network-meta-analysis-project/>.
 
 ## Porting WinBUGS meta-analysis to PyMC5
 
